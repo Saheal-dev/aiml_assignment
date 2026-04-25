@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RAG Financial Search — Project 2</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #f8f5f0;
+      --surface: #ffffff;
+      --surface2: #f1ede8;
+      --border: #ddd8d0;
+      --accent: #1a1a2e;
+      --teal: #0d9488;
+      --amber: #d97706;
+      --red: #dc2626;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--accent);
+      color: white;
+      padding: 20px 36px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo-mark {
+      font-size: 20px; font-weight: 800; letter-spacing: -0.02em;
+    }
+    .logo-mark span { color: #4ade80; }
+    .logo-sub { font-size: 12px; opacity: 0.5; font-weight: 400; margin-top: 2px; }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; opacity: 0.7;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #4ade80; animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── Tab bar ── */
+    .tabs {
+      display: flex; gap: 0;
+      background: var(--accent);
+      padding: 0 36px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .tab {
+      padding: 12px 20px;
+      background: none; border: none; border-bottom: 3px solid transparent;
+      color: rgba(255,255,255,0.5); cursor: pointer;
+      font-family: inherit; font-size: 14px; font-weight: 600;
+      transition: all 0.15s;
+    }
+    .tab:hover { color: rgba(255,255,255,0.8); }
+    .tab.active { color: white; border-bottom-color: #4ade80; }
+
+    /* ── Main ── */
+    main { max-width: 900px; margin: 0 auto; padding: 36px 24px; }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    h2 {
+      font-size: 24px; font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; font-weight: 400; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    /* ── Form elements ── */
+    .field { margin-bottom: 16px; }
+    label {
+      display: block; font-size: 12px; font-weight: 600;
+      color: var(--muted); margin-bottom: 6px;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    input, textarea {
+      width: 100%; padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      font-family: inherit; font-size: 14px;
+      color: var(--text); background: var(--bg);
+      outline: none; transition: border 0.15s;
+    }
+    input:focus, textarea:focus { border-color: var(--teal); background: white; }
+    textarea { min-height: 120px; resize: vertical; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+    .char-count { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 22px; border-radius: var(--radius);
+      border: none; cursor: pointer;
+      font-family: inherit; font-size: 14px; font-weight: 700;
+      transition: all 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: #2d2d4e; }
+    .btn-teal { background: var(--teal); color: white; }
+    .btn-teal:hover { background: #0f766e; }
+    .btn-danger { background: #fee2e2; color: var(--red); border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Alert ── */
+    .alert {
+      padding: 12px 16px; border-radius: var(--radius);
+      font-size: 13px; margin-top: 14px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .alert-ok  { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+    .alert-err { background: #fee2e2; border: 1px solid #fecaca; color: var(--red); }
+    .alert-info{ background: #cffafe; border: 1px solid #67e8f9; color: #164e63; }
+
+    /* ── Pipeline diagram ── */
+    .pipeline {
+      display: flex; align-items: center; gap: 0;
+      overflow-x: auto; padding: 16px 0;
+    }
+    .pipe-step {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 12px; font-weight: 600;
+      white-space: nowrap;
+      text-align: center;
+    }
+    .pipe-arrow {
+      color: var(--muted); font-size: 18px; padding: 0 6px;
+    }
+
+    /* ── Search results ── */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .result-rank {
+      position: absolute; top: -10px; left: 16px;
+      background: var(--accent); color: white;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .result-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .result-doc-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--muted); margin-bottom: 10px;
+    }
+    .result-chunk {
+      font-size: 13px; color: #374151;
+      line-height: 1.6;
+      background: var(--surface2);
+      padding: 10px 14px;
+      border-radius: 6px;
+      border-left: 3px solid var(--teal);
+    }
+    .score-bar-wrap { margin-top: 10px; }
+    .score-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .score-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .score-fill { height: 100%; background: var(--teal); border-radius: 2px; transition: width 0.6s; }
+
+    /* ── Indexed docs table ── */
+    .doc-row {
+      display: flex; align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .doc-row:last-child { border-bottom: none; }
+    .doc-icon { font-size: 20px; }
+    .doc-info { flex: 1; }
+    .doc-name { font-size: 14px; font-weight: 600; }
+    .doc-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .chunk-badge {
+      background: #ede9fe; color: #7c3aed;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 99px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .empty-state { text-align: center; padding: 48px; color: var(--muted); font-size: 14px; }
+    .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid transparent; border-top-color: currentColor;
+      border-radius: 50%; animation: spin 0.6s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo-mark">RAG<span>Search</span></div>
+    <div class="logo-sub">Financial Document Semantic Search — Project 2</div>
+  </div>
+  <div class="status-pill"><div class="dot"></div> API: localhost:8001</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPage('search')">🔍 Semantic Search</button>
+  <button class="tab" onclick="showPage('index')">📥 Index Document</button>
+  <button class="tab" onclick="showPage('manage')">📋 Manage Index</button>
+  <button class="tab" onclick="showPage('about')">💡 How It Works</button>
+</div>
+
+<main>
+
+  <!-- ── Semantic Search ── -->
+  <div class="page active" id="page-search">
+    <h2>🔍 Semantic Search</h2>
+    <p class="subtitle">Ask a question in plain English — the AI finds the most relevant financial document chunks.</p>
+
+    <div class="card">
+      <div class="field">
+        <label>Your Query</label>
+        <input id="searchQuery" placeholder="e.g. financial risk related to high debt ratio" />
+      </div>
+      <div class="field">
+        <label>Results to return (top_k)</label>
+        <input id="searchK" type="number" value="5" min="1" max="20" style="width:120px" />
+      </div>
+      <button class="btn btn-teal" onclick="doSearch()">
+        <span id="searchSpinner" style="display:none" class="spinner"></span>
+        Search
+      </button>
+      <div id="searchMsg"></div>
+    </div>
+
+    <div id="searchResults"></div>
+  </div>
+
+  <!-- ── Index Document ── -->
+  <div class="page" id="page-index">
+    <h2>📥 Index a Document</h2>
+    <p class="subtitle">Paste your document's text below. The system will chunk it, generate embeddings, and store them in the vector database.</p>
+
+    <div class="card">
+      <div class="field">
+        <label>Document ID</label>
+        <input id="idxId" placeholder="e.g. doc-001" />
+      </div>
+      <div class="field">
+        <label>Document Title</label>
+        <input id="idxTitle" placeholder="e.g. Acme Q3 2024 Financial Report" />
+      </div>
+      <div class="field">
+        <label>Document Text Content</label>
+        <textarea id="idxContent" placeholder="Paste the full text of your financial document here…" oninput="updateCount()"></textarea>
+        <div class="char-count" id="charCount">0 words</div>
+      </div>
+      <button class="btn btn-primary" onclick="doIndex()">
+        <span id="idxSpinner" style="display:none" class="spinner"></span>
+        Index Document
+      </button>
+      <div id="idxMsg"></div>
+    </div>
+
+    <!-- Sample data helper -->
+    <div class="card" style="background:var(--surface2)">
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px">🎯 Try a Sample Document</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Click below to fill the form with sample financial text so you can test the search quickly.</p>
+      <button class="btn btn-teal" onclick="fillSample()">Load Sample Data</button>
+    </div>
+  </div>
+
+  <!-- ── Manage ── -->
+  <div class="page" id="page-manage">
+    <h2>📋 Manage Index</h2>
+    <p class="subtitle">View and remove documents from the vector index.</p>
+
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="loadIndexed()">🔄 Refresh List</button>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+      <div id="indexedList">
+        <div class="empty-state"><div class="empty-icon">📂</div>Click Refresh to load indexed documents</div>
+      </div>
+    </div>
+
+    <!-- Context viewer -->
+    <div class="card" style="margin-top:20px">
+      <div style="font-size:14px;font-weight:700;margin-bottom:12px">🔬 View Document Chunks</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="ctxId" placeholder="Document ID" style="flex:1;min-width:200px" />
+        <button class="btn btn-teal" onclick="loadContext()">View Chunks</button>
+      </div>
+      <div id="ctxResult"></div>
+    </div>
+  </div>
+
+  <!-- ── About ── -->
+  <div class="page" id="page-about">
+    <h2>💡 How RAG Works</h2>
+    <p class="subtitle">A beginner-friendly explanation of the Retrieval-Augmented Generation pipeline.</p>
+
+    <div class="card">
+      <div style="font-size:15px;font-weight:700;margin-bottom:16px">The RAG Pipeline</div>
+      <div class="pipeline">
+        <div class="pipe-step">📄 Document Text</div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">✂️ Chunking<br/><span style="font-size:10px;font-weight:400">300 words / 50 overlap</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">🔢 Embeddings<br/><span style="font-size:10px;font-weight:400">MiniLM-L6-v2</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">🗄️ FAISS Index</div>
+      </div>
+      <div class="pipeline">
+        <div class="pipe-step">🔍 Your Query</div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">🔢 Embed Query</div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">📊 Top 20 Candidates<br/><span style="font-size:10px;font-weight:400">Vector similarity</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">🏆 Rerank<br/><span style="font-size:10px;font-weight:400">Cross-encoder</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step">✅ Top 5 Results</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:15px;font-weight:700;margin-bottom:16px">📖 Key Concepts</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">🔢 Embeddings</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5">Text converted into numbers (vectors) so a computer can measure how similar two pieces of text are — even if they use different words.</div>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">✂️ Chunking</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5">Long documents are split into small overlapping pieces so the embedding model can process them efficiently.</div>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">🗄️ FAISS</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5">Facebook AI Similarity Search — a library that can find the most similar vectors from millions of options in milliseconds.</div>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">🏆 Reranking</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.5">A second AI model scores each candidate result against the original query to give more accurate relevance ranking than vector similarity alone.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="background:var(--surface2)">
+      <div style="font-size:14px;font-weight:700;margin-bottom:10px">🚀 Quick Start</div>
+      <ol style="font-size:13px;color:var(--muted);line-height:2;padding-left:18px">
+        <li>Go to <strong style="color:var(--text)">Index Document</strong> → click <em>Load Sample Data</em> → click <em>Index Document</em></li>
+        <li>Go to <strong style="color:var(--text)">Semantic Search</strong> → type <em>"high debt ratio risk"</em> → click Search</li>
+        <li>See the most relevant chunks from your document appear, ranked by AI!</li>
+      </ol>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const BASE = 'http://localhost:8001';
+
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  function updateCount() {
+    const words = document.getElementById('idxContent').value.trim().split(/\s+/).filter(Boolean).length;
+    document.getElementById('charCount').textContent = words + ' words';
+  }
+
+  // ── Index Document ──────────────────────────────────────────────────────
+  async function doIndex() {
+    const doc_id = document.getElementById('idxId').value.trim();
+    const title  = document.getElementById('idxTitle').value.trim();
+    const content= document.getElementById('idxContent').value.trim();
+    if (!doc_id || !title || !content) return showMsg('idxMsg', 'All fields are required', 'err');
+
+    setLoading('idxSpinner', true);
+    try {
+      const r = await fetch(`${BASE}/rag/index-document`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document_id: doc_id, title, content }),
+      });
+      const d = await r.json();
+      if (!r.ok) return showMsg('idxMsg', d.detail || 'Indexing failed', 'err');
+      showMsg('idxMsg', `✔ Indexed "${d.title}" into ${d.chunk_count} chunks!`, 'ok');
+    } catch { showMsg('idxMsg', 'Cannot reach server — is it running on :8001?', 'err'); }
+    finally { setLoading('idxSpinner', false); }
+  }
+
+  function fillSample() {
+    document.getElementById('idxId').value = 'sample-001';
+    document.getElementById('idxTitle').value = 'TechCorp Q3 2024 Financial Report';
+    document.getElementById('idxContent').value = `TechCorp Q3 2024 Financial Report
+
+Executive Summary:
+TechCorp reported strong revenue growth of 18% year-over-year in Q3 2024, reaching $45.2 million. However, the company faces significant financial risks associated with its increasing debt burden. The debt-to-equity ratio has risen to 2.8, which is above the industry benchmark of 1.5, indicating elevated financial leverage risk.
+
+Risk Analysis:
+The primary financial risk identified this quarter is the high debt ratio. With total liabilities of $112 million against stockholders equity of $40 million, the company is heavily leveraged. Interest coverage ratio stands at 2.1, which leaves limited buffer for earnings downturns. Analysts note that a 10% decline in revenue could push the interest coverage ratio below 1.0, creating default risk.
+
+Cash Flow Statement:
+Operating cash flow remained positive at $8.3 million. However, free cash flow was reduced to $2.1 million after capital expenditures of $6.2 million for data center expansion. The company maintains a cash reserve of $15 million, providing approximately 4 months of operating runway.
+
+Invoice and Accounts Receivable:
+Outstanding invoices total $12.4 million across 87 enterprise clients. Days Sales Outstanding (DSO) increased to 52 days from 44 days in Q2, suggesting slower collections. Two clients representing $3.2 million in receivables are 90+ days overdue, creating potential bad debt risk.
+
+Contract Obligations:
+Long-term contracts with key vendors total $28 million over the next 3 years. The largest contract is a $10 million cloud infrastructure agreement with DataCloud Inc., representing a significant fixed cost obligation regardless of revenue performance.
+
+Audit Findings:
+Internal audit identified three control weaknesses: inadequate segregation of duties in accounts payable, delayed reconciliation of bank statements, and insufficient documentation for expense approvals over $5,000. Management has committed to remediation by Q4 2024.
+
+Outlook:
+Despite the debt ratio concerns, management projects Q4 revenue of $48 million driven by new enterprise contract signings. The board has approved a debt reduction plan targeting a debt-to-equity ratio of 2.0 by end of fiscal year 2025.`;
+    updateCount();
+    showMsg('idxMsg', '✔ Sample data loaded — click Index Document to proceed', 'info');
+  }
+
+  // ── Semantic Search ──────────────────────────────────────────────────────
+  async function doSearch() {
+    const query = document.getElementById('searchQuery').value.trim();
+    const top_k = parseInt(document.getElementById('searchK').value) || 5;
+    if (!query) return showMsg('searchMsg', 'Enter a search query', 'err');
+
+    setLoading('searchSpinner', true);
+    document.getElementById('searchResults').innerHTML = '';
+    document.getElementById('searchMsg').innerHTML = '';
+    try {
+      const r = await fetch(`${BASE}/rag/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, top_k }),
+      });
+      const d = await r.json();
+      if (!r.ok) return showMsg('searchMsg', d.detail || 'Search failed', 'err');
+      renderResults(d);
+    } catch { showMsg('searchMsg', 'Cannot reach server — is it running on :8001?', 'err'); }
+    finally { setLoading('searchSpinner', false); }
+  }
+
+  function renderResults(data) {
+    const el = document.getElementById('searchResults');
+    if (!data.results || !data.results.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div>No results found. Make sure you have indexed some documents first.</div>`;
+      return;
+    }
+    // Compute max score for bar scaling
+    const maxScore = Math.max(...data.results.map(r => r.score));
+    el.innerHTML = `<div style="font-size:13px;color:var(--muted);margin-bottom:16px">Found ${data.results.length} results for: <strong style="color:var(--text)">"${esc(data.query)}"</strong></div>` +
+      data.results.map((r, i) => `
+        <div class="result-card">
+          <div class="result-rank">#${i + 1}</div>
+          <div class="result-title">${esc(r.title)}</div>
+          <div class="result-doc-id">ID: ${esc(r.document_id)}</div>
+          <div class="result-chunk">${esc(r.chunk_text)}</div>
+          <div class="score-bar-wrap">
+            <div class="score-label">
+              <span>Relevance Score</span>
+              <span>${r.score.toFixed(3)}</span>
+            </div>
+            <div class="score-bar">
+              <div class="score-fill" style="width:${Math.max(5, (r.score / maxScore) * 100)}%"></div>
+            </div>
+          </div>
+        </div>`).join('');
+  }
+
+  // ── Manage ──────────────────────────────────────────────────────────────
+  async function loadIndexed() {
+    const el = document.getElementById('indexedList');
+    el.innerHTML = '<div class="empty-state">Loading…</div>';
+    try {
+      const r = await fetch(`${BASE}/rag/indexed-documents`);
+      const docs = await r.json();
+      if (!r.ok) { el.innerHTML = alertHtml(docs.detail || 'Error', 'err'); return; }
+      if (!docs.length) {
+        el.innerHTML = '<div class="empty-state"><div class="empty-icon">📂</div>No documents indexed yet</div>';
+        return;
+      }
+      el.innerHTML = docs.map(d => `
+        <div class="doc-row">
+          <div class="doc-icon">📄</div>
+          <div class="doc-info">
+            <div class="doc-name">${esc(d.title)}</div>
+            <div class="doc-meta">ID: ${esc(d.document_id)} &nbsp;·&nbsp; Indexed: ${fmtDate(d.indexed_at)}</div>
+          </div>
+          <div class="chunk-badge">${d.chunk_count} chunks</div>
+          <button class="btn btn-danger" style="font-size:12px;padding:6px 12px" onclick="removeDoc('${esc(d.document_id)}', this)">Remove</button>
+        </div>`).join('');
+    } catch { el.innerHTML = alertHtml('Server unreachable', 'err'); }
+  }
+
+  async function removeDoc(id, btn) {
+    if (!confirm(`Remove document "${id}" from the index?`)) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch(`${BASE}/rag/remove-document/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (r.ok) loadIndexed();
+      else { const d = await r.json(); alert(d.detail || 'Failed'); btn.disabled = false; }
+    } catch { alert('Error'); btn.disabled = false; }
+  }
+
+  async function loadContext() {
+    const id = document.getElementById('ctxId').value.trim();
+    if (!id) return;
+    const el = document.getElementById('ctxResult');
+    el.innerHTML = '';
+    try {
+      const r = await fetch(`${BASE}/rag/context/${encodeURIComponent(id)}`);
+      const d = await r.json();
+      if (!r.ok) { el.innerHTML = alertHtml(d.detail || 'Not found', 'err'); return; }
+      el.innerHTML = `
+        <div class="alert alert-info" style="margin-top:14px">
+          ${d.chunk_count} chunks indexed for this document
+        </div>` +
+        d.chunks.map((c, i) => `
+          <div style="margin-top:10px;padding:12px 14px;background:var(--surface2);border-radius:8px;border-left:3px solid var(--teal)">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;font-family:'JetBrains Mono',monospace">Chunk ${i + 1}</div>
+            <div style="font-size:13px;line-height:1.6">${esc(c)}</div>
+          </div>`).join('');
+    } catch { el.innerHTML = alertHtml('Server unreachable', 'err'); }
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────────────────
+  function showMsg(id, msg, type) {
+    document.getElementById(id).innerHTML = alertHtml(msg, type);
+  }
+  function alertHtml(msg, type) {
+    return `<div class="alert alert-${type}">${msg}</div>`;
+  }
+  function setLoading(id, on) {
+    document.getElementById(id).style.display = on ? 'inline-block' : 'none';
+  }
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function fmtDate(s) {
+    return new Date(s).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  }
+</script>
+</body>
+</html>
